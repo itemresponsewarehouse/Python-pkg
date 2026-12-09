@@ -27,6 +27,7 @@ MAIN_REFS: ClassVar[Tuple[Tuple[str, str], ...]] = (
     ("datapages", "item_response_warehouse_9:7e99"),
     ("datapages", "item_response_warehouse_10:0q2k"),
     ("datapages", "item_response_warehouse_11:dts6"),
+    ("datapages", "item_response_warehouse_12:ac1e"),
 )
 SIM_REF: ClassVar[Tuple[str, str]] = ("datapages", "irw_simsyn:0btg")
 COMP_REF: ClassVar[Tuple[str, str]] = ("datapages", "irw_competitions:cmd7")
