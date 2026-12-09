@@ -170,6 +170,7 @@ irw.collection_members(tables="frac20")  # which collections is this table in?
 # Simulate IRW-shaped data (no network, no Redivis quota)
 sim = irw.simdata(n_id=500, n_item=20, model="2PL", seed=1)   # id / item / resp
 pairs = irw.simdata_comp(n_agent=100, n_pairs=10000, nu=0.1)  # agent_a / agent_b / winner
+b = irw.simu_diff(num_items=20, difficulty_pool=pool, seed=1)  # difficulties shaped like pool's (dataset / difficulty / SE)
 
 # Swap awkward identifiers for short codes (P0001, I0001), and back again
 recoded, key = irw.recode(df)         # keep `key`: it is the only record of the mapping
