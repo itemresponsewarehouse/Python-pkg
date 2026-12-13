@@ -277,3 +277,64 @@ def test_conj_long_named_outcomes_and_errors():
         irw.conj_long(d, outcomes=["resp"])
     with pytest.raises(ValueError, match="missing profile"):
         irw.conj_long(d.drop(columns="profile"))
+
+
+def _conj_levels_df():
+    """Respondent 2 opts out of task 2; respondent 3 answers nothing. trial_optout is not stored."""
+    d = _conj_df().assign(trial_arm=["a", "a", "b", "b"] * 2)
+    skipped = d[d["id"] == 1].assign(id=3, choice=None, rating=None, cov_age=None)
+    return pd.concat([d, skipped], ignore_index=True)
+
+
+def test_conj_respondents_is_one_row_per_id():
+    r = irw.conj_respondents(_conj_levels_df())
+    assert list(r.columns) == ["id", "cov_age"] and r["id"].tolist() == [1, 2, 3]
+    assert r["cov_age"].iloc[:2].tolist() == [30, 40] and pd.isna(r["cov_age"].iloc[2])
+    assert list(irw.conj_respondents(_conj_df().drop(columns="cov_age")).columns) == ["id"]
+    with pytest.raises(ValueError, match="Not constant within id: cov_age"):
+        irw.conj_respondents(_conj_df().assign(cov_age=range(8)))
+    with pytest.raises(ValueError, match="Not constant within id: cov_age"):
+        irw.conj_respondents(_conj_df().assign(cov_age=[None] + [30] * 3 + [40] * 4))
+
+
+def test_conj_tasks_summarises_each_task():
+    t = irw.conj_tasks(_conj_levels_df())
+    assert list(t.columns) == ["id", "task", "trial_arm", "n_profiles", "answered", "chosen", "optout"]
+    assert t["n_profiles"].tolist() == [2] * 6
+    assert t["answered"].tolist() == [True] * 4 + [False] * 2
+    assert t["chosen"].isna().tolist() == [False, False, False, True, True, True]
+    assert t["chosen"].iloc[:3].tolist() == [1, 2, 1]
+    assert t["optout"].iloc[:4].tolist() == [False, False, False, True]
+    assert t["optout"].iloc[4:].isna().all()
+    with pytest.raises(ValueError, match="Not constant within task: trial_arm"):
+        irw.conj_tasks(_conj_df().assign(trial_arm=["a", "b"] * 4))
+    with pytest.raises(ValueError, match="more than one chosen profile"):
+        irw.conj_tasks(_conj_df().assign(choice=1))
+
+
+def test_conj_tasks_names_each_choice_and_prefers_the_stored_flag():
+    d = _conj_levels_df().rename(columns={"choice": "choice_vote"})
+    assert {"chosen_vote", "optout_vote"} <= set(irw.conj_tasks(d).columns)
+    # a "both" answer: 0 on every profile, but the table says it is not an opt-out
+    d["trial_optout_vote"] = [0] * 8 + [None] * 4
+    t = irw.conj_tasks(d)
+    assert t["optout_vote"].iloc[:4].tolist() == [False] * 4 and t["optout_vote"].iloc[4:].isna().all()
+    r = irw.conj_tasks(_conj_df().drop(columns="choice"))
+    assert not {"chosen", "optout"} & set(r.columns) and r["answered"].all()
+
+
+def test_conj_levels_join_back_to_the_table():
+    d = _conj_levels_df()
+    p, t, r = irw.conj_profiles(d), irw.conj_tasks(d), irw.conj_respondents(d)
+    assert not [c for c in p.columns if c.startswith(("cov_", "trial_"))]
+    back = p.merge(t, on=["id", "task"]).merge(r, on="id")[d.columns]
+    pd.testing.assert_frame_equal(back, d.sort_values(["id", "task", "profile"]).reset_index(drop=True),
+                                  check_dtype=False)
+
+
+def test_conj_levels_reject_other_tables():
+    for f in (irw.conj_respondents, irw.conj_tasks, irw.conj_profiles):
+        with pytest.raises(ValueError, match="missing profile"):
+            f(_conj_df().drop(columns="profile"))
+        with pytest.raises(ValueError, match="repeated"):
+            f(pd.concat([_conj_df(), _conj_df()]))

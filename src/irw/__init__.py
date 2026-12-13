@@ -37,6 +37,7 @@ warnings.filterwarnings(
     category=UserWarning,
 )
 
+from .utils.conj_levels import conj_profiles, conj_respondents, conj_tasks
 from .utils.conj_long import conj_long
 from .utils.rank_compress import rank_compress
 from .utils.cov import cov_compute, cov2list, cov2matrix
@@ -109,6 +110,9 @@ __all__ = [
     "download",
     "long2resp",
     "conj_long",
+    "conj_respondents",
+    "conj_tasks",
+    "conj_profiles",
     "rank_compress",
     "cov_compute",
     "cov2matrix",
