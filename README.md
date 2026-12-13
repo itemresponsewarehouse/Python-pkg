@@ -153,6 +153,7 @@ irw.save_bibtex("agn_kay_2025")  # Returns BibTeX entry
 irw.save_bibtex("amboseli_baboons_g1", source="comp")  # any source: core, nom, sim, comp, conj, rank
 # Per-table metadata for a source (R's irw_metadata())
 irw.metadata(source="conj")  # design counts, facts and topic tags per conjoint experiment
+irw.conj_respondents(irw.fetch("kreps_2020_covid_vaccine", source="conj"))  # one row per person; conj_tasks() and conj_profiles() give the other two levels
 irw.filter(source="conj", domain="immigration_asylum")  # the immigration conjoints; see describe_filter("domain", source="conj")
 irw.metadata(source="rank")  # rankings tables (ranked-choice ballots, jury rankings): counts and the design record per table
 irw.rank_compress(irw.fetch("eurovision_2016_final", source="rank"))  # positions renumbered 1..k per ranking, later repeat marks dropped; ties="keep" for tables with ties
