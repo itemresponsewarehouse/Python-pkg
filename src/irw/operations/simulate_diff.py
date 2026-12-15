@@ -28,7 +28,8 @@ an R failure mode:
   draws -- but a NA difficulty fed into `simdata(b=...)` is an error.
 - **Unknown ``irw_names`` are refused**, not silently dropped. R errors only
   when *none* of the names match; one typo in a list of five quietly shrinks
-  the pool.
+  the pool. An empty ``irw_names`` is refused too, with a message rather
+  than a sampler error.
 - **``irw_names`` together with ``difficulty_pool`` is refused.** R ignores
   ``irw_names`` when a pool is supplied.
 - **Non-finite difficulties and negative or non-finite standard errors are
@@ -251,7 +252,8 @@ def simu_diff(
         Number of replications. Each one draws its dataset afresh.
     irw_names : str or sequence of str, optional
         Restrict the IRW pool to these datasets. Every name must be in the
-        pool. Cannot be combined with ``difficulty_pool``.
+        pool, and an empty selection is an error. Cannot be combined with
+        ``difficulty_pool``.
     difficulty_pool : pandas.DataFrame, optional
         Your own pool, with columns ``dataset``, ``difficulty`` and ``SE``.
         Replaces the IRW pool. Without it, the IRW pool (R's ``diff_long``,
@@ -297,9 +299,18 @@ def simu_diff(
             )
         pool = _check_pool(difficulty_pool)
     else:
-        pool = _check_pool(load_diff_long())
+        names = None
         if irw_names is not None:
             names = [irw_names] if isinstance(irw_names, str) else list(irw_names)
+            if not names:
+                # Easy to hit when the names come from a filter that matched
+                # nothing; without this the sampler fails with "high <= 0".
+                raise ValueError(
+                    "'irw_names' is empty; pass at least one dataset name, "
+                    "or leave it as None to use the whole IRW pool."
+                )
+        pool = _check_pool(load_diff_long())
+        if names is not None:
             unknown = sorted(set(names) - set(pool["dataset"]))
             if unknown:
                 raise ValueError(
@@ -309,7 +320,12 @@ def simu_diff(
 
     rng = np.random.default_rng(seed)
     datasets = pd.unique(pool["dataset"])
-    groups = {name: frame for name, frame in pool.groupby("dataset", sort=False)}
+    # observed=True: a categorical 'dataset' column would otherwise make
+    # pandas 2 warn (and older pandas build empty groups for unused levels).
+    groups = {
+        name: frame
+        for name, frame in pool.groupby("dataset", sort=False, observed=True)
+    }
 
     draws = []
     for _ in range(num_replications):

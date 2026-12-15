@@ -26,6 +26,7 @@ Port of `irw_simu_diff()` (issue #25). Two kinds of check, as in
 No network: tests pass their own pool, or mock the download of the default one.
 """
 
+import warnings
 from statistics import NormalDist
 
 import numpy as np
@@ -184,6 +185,23 @@ def test_each_replication_draws_from_one_dataset():
     assert 0.35 < share_high < 0.65
 
 
+def test_categorical_dataset_column_samples_without_warnings():
+    # pandas 2 warns from groupby on a categorical key unless observed= is
+    # passed; the unused level must not become a dataset to draw from either.
+    pool = pd.DataFrame({
+        "dataset": pd.Categorical(["low"] * 3 + ["high"] * 3,
+                                  categories=["low", "high", "unused"]),
+        "difficulty": [-6.0, -5.5, -5.0, 5.0, 5.5, 6.0],
+        "SE": [0.1] * 6,
+    })
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        out = simu_diff(num_items=5, num_replications=50, difficulty_pool=pool,
+                        seed=3)
+    assert len(out) == 250
+    assert np.all(np.abs(out["difficulty"]) > 3)
+
+
 def test_zero_se_items_still_sample():
     pool = pd.DataFrame({"dataset": "z", "difficulty": [0.0, 1.0], "SE": [0.0, 0.0]})
     out = simu_diff(num_items=1000, difficulty_pool=pool, seed=1)
@@ -315,6 +333,17 @@ def test_unknown_irw_names_are_refused_even_alongside_known_ones(monkeypatch):
     monkeypatch.setattr(mod, "_DIFF_LONG", DIFF_LONG)
     with pytest.raises(ValueError, match="Not in the IRW difficulty pool: typo"):
         simu_diff(irw_names=["a", "typo"])
+
+
+@pytest.mark.parametrize("empty", [[], (), np.array([], dtype=str)])
+def test_empty_irw_names_is_refused_before_downloading(monkeypatch, no_cache, empty):
+    # Easy to hit when the names come from a filter that matched nothing.
+    def fail(url, timeout):
+        raise AssertionError("should not download")
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", fail)
+    with pytest.raises(ValueError, match="'irw_names' is empty"):
+        simu_diff(irw_names=empty)
 
 
 def test_download_failure_points_at_difficulty_pool(monkeypatch, no_cache):
