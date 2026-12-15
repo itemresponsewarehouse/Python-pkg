@@ -58,6 +58,7 @@ from .operations.cache import (
     set_cache as set_cache,
 )
 from .operations.simulate import simdata as simdata, simdata_comp as simdata_comp
+from .operations.simulate_diff import simu_diff as simu_diff
 from .operations.validate import validate as validate
 from .operations.merge import merge as merge
 from .operations.recode import recode as recode, decode as decode
