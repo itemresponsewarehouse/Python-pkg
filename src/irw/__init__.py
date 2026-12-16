@@ -84,7 +84,11 @@ from .api import (
     cache_info,
     clear_cache,
     set_cache,
+    recipes,
+    recipe_info,
+    verify,
 )
+from .operations.recipes import IRWRecipeTable
 from .operations.list_tables import IRWMetadataUnavailable
 from .utils.redivis.auth import IRWCredentialsUnavailable
 from .utils.redivis.pins import IRWVersionUnavailable
@@ -97,6 +101,10 @@ __all__ = [
     "IRWVersionUnavailable",
     "CovariateLabelsUnavailable",
     "IRWTableNotFound",
+    "IRWRecipeTable",
+    "recipes",
+    "recipe_info",
+    "verify",
     "has_credentials",
     "list_tables",
     "metadata",

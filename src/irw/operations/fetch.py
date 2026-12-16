@@ -25,6 +25,7 @@ from ..utils.redivis.shard_resolution import (
     shard_first_after_miss,
 )
 from ..utils.redivis import disk_cache
+from . import recipes as _recipes
 
 logger = logging.getLogger(__name__)
 
@@ -342,6 +343,12 @@ def _fetch_one_table(
         # are the same not-found; say which releases were searched. A table the
         # metadata lists gets the reason instead of a bare not-found
         # (ben-domingue/irw#3127).
+        # A table IRW may not repost has a recipe instead: raise, naming it,
+        # rather than warn "does not exist" -- the table exists and the caller
+        # has something to do. is_recipe_table() is False if the list cannot
+        # be read, so this never breaks a not-found.
+        if _recipes.is_recipe_table(name):
+            raise _recipes.IRWRecipeTable(_recipes.fetch_message(name))
         if listed_in_metadata(name):
             msg = metadata_only_message(name)
         else:
