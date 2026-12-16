@@ -244,6 +244,26 @@ name their pins, so a pinned session is never served data cached from the
 current release, or the reverse. Unpinning means the current release's
 metadata is downloaded again.
 
+## Tables you build yourself
+
+Some sources are free to download but IRW may not repost them (no licence, or
+terms that ask for links rather than copies): the General Social Survey, the
+European Social Survey and others. For these the `irw` repository keeps a
+recipe, an R script that builds the IRW-format table from your own download,
+plus a fingerprint of IRW's copy. They are not on Redivis, so `fetch()` raises
+`irw.IRWRecipeTable` with instructions instead of returning them.
+
+```python
+irw.recipes()                          # what can be built, and what you need
+irw.recipe_info("gss_wordsum")
+# build in R: irw::irw_build("gss_wordsum"), which writes gss_wordsum.csv
+irw.verify("gss_wordsum", "gss_wordsum.csv")   # counts and hash vs IRW's copy
+```
+
+Building is R-only. `verify()` checks counts (rows, participants, items, sum
+and missing count of `resp`) for a data frame, and the SHA-256 as well for the
+CSV the recipe wrote. Set `IRW_RECIPES_REF` to a commit to pin the list.
+
 ## Validating your own data
 
 `irw.validate()` checks a table against the IRW format standard — the rules in

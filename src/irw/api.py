@@ -63,6 +63,7 @@ from .operations.validate import validate as validate
 from .operations.merge import merge as merge
 from .operations.recode import recode as recode, decode as decode
 from .operations.imv import imv as imv
+from .operations import recipes as _recipes
 from .operations.covariates import covariates as covariates
 from .operations.covariates import covariate_labels as covariate_labels
 from .utils.redivis.table_metadata import (
@@ -1183,3 +1184,77 @@ def _cov_published_names() -> set:
         return set(list_tables_basic(_get_datasets("cov"))["name"])
     except Exception:
         return set()
+
+
+def recipes(refresh: bool = False) -> pd.DataFrame:
+    """List the tables IRW may link to but not repost, which you build from a recipe.
+
+    Some sources are free to download but carry no licence, or ask that their
+    files be linked rather than posted elsewhere. For each such table the
+    ``irw`` repository keeps a recipe -- an R script that builds the
+    IRW-format table from the file you get from the source -- and a
+    fingerprint of IRW's copy. These tables are not on Redivis, so ``fetch()``
+    cannot return them. Build one in R with ``irw::irw_build(name)`` and check
+    it here with ``verify()``.
+
+    The list is read from ``recipes/manifest.csv`` in ben-domingue/irw once
+    per session. Set ``IRW_RECIPES_REF`` to a commit to pin it.
+
+    Parameters
+    ----------
+    refresh : bool
+        Download the list again even if this session already has it.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per table: ``table``, ``recipe``, ``source_title``,
+        ``source_url``, ``access`` (``"open"`` or ``"registration"``),
+        ``why_not_hosted``, ``you_need``, the counts ``n_responses``,
+        ``n_participants``, ``n_items``, ``resp_sum`` and ``resp_na``,
+        ``sha256`` of the canonical CSV, ``verified`` (date) and ``raw_dir``.
+    """
+    return _recipes.recipes(refresh=refresh)
+
+
+def recipe_info(name: str) -> Dict[str, Any]:
+    """Print where a recipe table's data comes from, what you need, and IRW's counts.
+
+    Parameters
+    ----------
+    name : str
+        A table listed by ``recipes()``.
+
+    Returns
+    -------
+    dict
+        The table's row of ``recipes()``.
+    """
+    return _recipes.recipe_info(name)
+
+
+def verify(name: str, path_or_df: Any) -> pd.DataFrame:
+    """Check a table you built from its recipe against IRW's copy.
+
+    Compares the numbers of rows, participants and items, and the sum and
+    number of missing values of ``resp``. Given the CSV file the recipe wrote,
+    unedited, it also compares the file's SHA-256 with IRW's. A data frame is
+    checked on counts only: the hash is of the CSV R writes, which Python
+    cannot reproduce byte for byte. Counts catch almost every real difference,
+    though not two values swapped between rows.
+
+    Parameters
+    ----------
+    name : str
+        A table listed by ``recipes()``.
+    path_or_df : str, path or pandas.DataFrame
+        The recipe's CSV output, or a data frame.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per check (``check``, ``expected``, ``got``, ``ok``), with
+        ``.attrs["matched"]`` True when all passed. The checks are also
+        printed.
+    """
+    return _recipes.verify(name, path_or_df)
