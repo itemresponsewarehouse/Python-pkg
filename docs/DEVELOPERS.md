@@ -299,6 +299,16 @@ Three things to know before changing any of it:
 - **`n_tables` is recomputed** in `irw.collections()` from live membership
   rather than read from the published registry column, which is a build-time
   count taken before live filtering.
+- **Recipe tables live in a third table, `recipe_collection_members`**
+  (ben-domingue/irw#3956), same columns. `collection_members` is returned as
+  published (ben-domingue/irw#3127), so a recipe row there would reach every
+  installed client and `fetch()` would fail on it. They appear only with
+  `recipes=True` on `collection()` and `collection_members()` (which marks
+  every row's `availability`), and `collections()` counts them in
+  `n_recipe_tables`, never in `n_tables`.
+  `get_recipe_collection_members_table()` checks the listing first: an
+  irw_meta version without the table reads as empty, a failed read raises.
+  Mirrors Rpkg#258.
 
 Adding a collection needs no change here at all — it is one line in
 `src/collections/registry.csv` in the main repo. That is the point of the long
