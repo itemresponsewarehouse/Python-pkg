@@ -73,6 +73,24 @@ AGGREGATORS: Dict[str, Dict[str, str]] = {
             "doi={10.1038/s41562-019-0813-1}}"
         ),
     },
+    "HealthMeasures": {
+        "note": ("These data come from HealthMeasures (Northwestern University), "
+                 "which distributes the PROMIS, Neuro-QOL and NIH Toolbox study "
+                 "datasets on Harvard Dataverse. The original deposits, with "
+                 "codebooks and protocols, ask downloaders to register through "
+                 "a short guestbook "
+                 "(https://dataverse.harvard.edu/dataverse/HealthMeasures)."),
+        "citation": (
+            "HealthMeasures. (n.d.). HealthMeasures Dataverse [Data collection]. "
+            "Harvard Dataverse. https://dataverse.harvard.edu/dataverse/HealthMeasures"
+        ),
+        # ben-domingue/irw: HealthMeasures guestbook deposits, 2026-12-17.
+        "bibtex": (
+            "@misc{healthmeasures_dataverse, title={HealthMeasures Dataverse}, "
+            "author={{HealthMeasures}}, howpublished={Harvard Dataverse}, "
+            "url={https://dataverse.harvard.edu/dataverse/HealthMeasures}}"
+        ),
+    },
 }
 
 
