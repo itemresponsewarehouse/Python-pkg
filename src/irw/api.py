@@ -70,6 +70,7 @@ from .utils.redivis.table_metadata import (
     get_metadata_table as _get_metadata_table,
     get_collections_table as _get_collections_table,
     get_collection_members_table as _get_collection_members_table,
+    get_recipe_collection_members_table as _get_recipe_collection_members_table,
 )
 from .utils.redivis.auth import has_credentials as _has_credentials
 from .utils.table_helpers import (
@@ -990,6 +991,12 @@ def collections(kind: Optional[Union[str, List[str]]] = None) -> pd.DataFrame:
       shard 3 at 26%. Not exhaustive; do not describe these as "all".
     - ``curated-only``       — every member chosen by hand.
 
+    Build-it-yourself tables: some tables IRW may not repost, so it publishes a
+    recipe that rebuilds them from the source instead (see :func:`recipes`).
+    They can belong to collections but are counted apart: ``n_tables`` counts
+    tables :func:`fetch` can download, and ``n_recipe_tables`` the extra ones
+    you build in R with ``irw::irw_build()``.
+
     Parameters
     ----------
     kind : str or list of str, optional
@@ -1023,6 +1030,17 @@ def collections(kind: Optional[Union[str, List[str]]] = None) -> pd.DataFrame:
         live = members.groupby("collection")["table"].nunique()
         reg["n_tables"] = reg["collection"].map(live).fillna(0).astype("Int64")
 
+    # Build-it-yourself tables are counted apart, so n_tables stays "what
+    # fetch() can download" (ben-domingue/irw#3956). A failed read leaves the
+    # count unknown (NA), never 0: 0 would claim the collection has none.
+    try:
+        rmem = _get_recipe_collection_members_table()
+    except Exception:
+        reg["n_recipe_tables"] = pd.array([pd.NA] * len(reg), dtype="Int64")
+    else:
+        rn = rmem.groupby("collection")["table"].nunique()
+        reg["n_recipe_tables"] = reg["collection"].map(rn).fillna(0).astype("Int64")
+
     if kind is not None:
         want = [kind] if isinstance(kind, str) else list(kind)
         valid = set(reg["kind"].dropna().unique())
@@ -1036,11 +1054,13 @@ def collections(kind: Optional[Union[str, List[str]]] = None) -> pd.DataFrame:
     return reg.sort_values(["kind", "collection"]).reset_index(drop=True)
 
 
-def collection(name: str, quiet: bool = False) -> List[str]:
+def collection(name: str, quiet: bool = False, recipes: bool = False) -> List[str]:
     """
     Get the table names in one IRW collection.
 
-    The result can be passed straight to :func:`fetch` or :func:`save_bibtex`.
+    By default the result can be passed straight to :func:`fetch` or
+    :func:`save_bibtex`. When the collection also has build-it-yourself tables,
+    which are not on Redivis, the message says so; ``recipes=True`` adds them.
 
     Prints the collection's definition and, when it does not cover the whole
     warehouse, says so — see the ``coverage`` note in :func:`collections`.
@@ -1051,6 +1071,11 @@ def collection(name: str, quiet: bool = False) -> List[str]:
         A single collection name, e.g. "big_five".
     quiet : bool, default False
         Suppress the definition/coverage message.
+    recipes : bool, default False
+        Also return the collection's build-it-yourself tables, which
+        :func:`fetch` cannot download: build them in R with
+        ``irw::irw_build()`` (see :func:`recipes`). Default False, so every
+        name returned can be fetched.
 
     Returns
     -------
@@ -1079,6 +1104,8 @@ def collection(name: str, quiet: bool = False) -> List[str]:
 
     members = _get_collection_members_table()
     tables = sorted(set(members.loc[members["collection"] == name, "table"]))
+    rmem = _get_recipe_collection_members_table()
+    rtables = sorted(set(rmem.loc[rmem["collection"] == name, "table"]))
 
     if not quiet:
         row = reg[reg["collection"] == name].iloc[0]
@@ -1088,13 +1115,20 @@ def collection(name: str, quiet: bool = False) -> List[str]:
         if row.get("coverage") != "metadata-complete":
             print(f"  Coverage: {row.get('coverage')} -- this collection does not "
                   f"search the whole warehouse; see irw.collections().")
+        if rtables:
+            n = len(rtables)
+            add = "" if recipes else f'. Add them with irw.collection("{name}", recipes=True).'
+            print(f"  {'Includes' if recipes else 'Plus'} {n} build-it-yourself "
+                  f"table{'' if n == 1 else 's'}, not on Redivis (build in R with "
+                  f"irw::irw_build()): {', '.join(rtables)}{add}")
 
-    return tables
+    return sorted(set(tables) | set(rtables)) if recipes else tables
 
 
 def collection_members(
     tables: Optional[Union[str, List[str]]] = None,
     collection: Optional[Union[str, List[str]]] = None,
+    recipes: bool = False,
 ) -> pd.DataFrame:
     """
     IRW collection membership, one row per (table, collection) pair.
@@ -1107,11 +1141,17 @@ def collection_members(
         Restrict to these table names (case-insensitive).
     collection : str or list of str, optional
         Restrict to these collections.
+    recipes : bool, default False
+        Also return memberships of build-it-yourself tables (see
+        :func:`recipes`).
 
     Returns
     -------
     pandas.DataFrame
-        Columns: table, collection, basis.
+        Columns: table, collection, basis, and availability: ``"hosted"``
+        (download with :func:`fetch`) or ``"recipe"`` (build in R with
+        ``irw::irw_build()``). A recipe table's ``basis`` is ``"recipe"``, or
+        in an exact-instrument collection the usual identification.
 
     Examples
     --------
@@ -1119,6 +1159,11 @@ def collection_members(
     >>> irw.collection_members(tables="frac20")
     """
     df = _get_collection_members_table().copy()
+    df["availability"] = "hosted"
+    if recipes:
+        rmem = _get_recipe_collection_members_table().copy()
+        rmem["availability"] = "recipe"
+        df = pd.concat([df[list(rmem.columns)], rmem], ignore_index=True)
 
     if tables is not None:
         want = [tables] if isinstance(tables, str) else list(tables)

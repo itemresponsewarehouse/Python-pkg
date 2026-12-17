@@ -167,6 +167,7 @@ merged = irw.merge("ajaykumar_2023_nasa_tlx")  # reports N before fetching; conf
 irw.collections()                     # all collections, with coverage and table counts
 tabs = irw.collection("depression")   # the table names in one collection
 irw.collection_members(tables="frac20")  # which collections is this table in?
+irw.collection("big_five", recipes=True)  # also the build-it-yourself tables (see below)
 
 # Simulate IRW-shaped data (no network, no Redivis quota)
 sim = irw.simdata(n_id=500, n_item=20, model="2PL", seed=1)   # id / item / resp
@@ -263,6 +264,11 @@ irw.verify("gss_wordsum", "gss_wordsum.csv")   # counts and hash vs IRW's copy
 Building is R-only. `verify()` checks counts (rows, participants, items, sum
 and missing count of `resp`) for a data frame, and the SHA-256 as well for the
 CSV the recipe wrote. Set `IRW_RECIPES_REF` to a commit to pin the list.
+
+Recipe tables can belong to collections, but stay out of `irw.collection()` and
+`irw.collection_members()` unless you pass `recipes=True`, so every name a
+default call returns can be fetched. `irw.collections()` counts them apart, in
+`n_recipe_tables`.
 
 ## Validating your own data
 

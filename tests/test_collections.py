@@ -38,9 +38,21 @@ MEMBERS = pd.DataFrame({
 })
 
 
+RECIPE_MEMBERS = pd.DataFrame({
+    "table": ["tab_bf_recipe"],
+    "collection": ["big_five"],
+    "basis": ["recipe"],
+}, dtype="string")
+
+NO_RECIPE_MEMBERS = pd.DataFrame(
+    {c: pd.Series(dtype="string") for c in ["table", "collection", "basis"]})
+
+
 @pytest.fixture(autouse=True)
 def _mock(monkeypatch):
     monkeypatch.setattr(irw.api, "_get_collections_table", lambda: REGISTRY.copy())
+    monkeypatch.setattr(irw.api, "_get_recipe_collection_members_table",
+                        lambda: RECIPE_MEMBERS.copy())
     monkeypatch.setattr(irw.api, "_get_collection_members_table", lambda: MEMBERS.copy())
     monkeypatch.setattr(table_metadata, "get_collection_members_table", lambda: MEMBERS.copy())
 
@@ -159,3 +171,104 @@ def test_describe_filter_knows_about_collection():
 def test_collections_column_is_classified_as_a_tag():
     from irw.operations.list_tables import TAGS_SET
     assert "collections" in TAGS_SET
+
+
+# Build-it-yourself tables (ben-domingue/irw#3956, Rpkg#258): published in
+# their own irw_meta table, and never returned unless asked for, so every name
+# a default call returns can be passed to fetch().
+def test_recipe_tables_are_kept_out_of_default_results(capsys):
+    bf = irw.collection("big_five")
+    out = capsys.readouterr().out
+    assert "tab_bf_recipe" not in bf
+    assert "Plus 1 build-it-yourself table," in out
+    assert 'irw.collection("big_five", recipes=True)' in out
+    m = irw.collection_members()
+    assert "tab_bf_recipe" not in set(m["table"])
+    assert set(m["availability"]) == {"hosted"}
+
+
+def test_recipes_true_adds_recipe_tables_marked(capsys):
+    assert irw.collection("big_five", recipes=True) == ["tab_bf_a", "tab_bf_recipe", "tab_rct_a"]
+    out = capsys.readouterr().out
+    assert "Includes 1 build-it-yourself table" in out
+    assert "recipes=True" not in out
+    m = irw.collection_members(collection="big_five", recipes=True)
+    assert list(m.loc[m["table"] == "tab_bf_recipe", "availability"]) == ["recipe"]
+    assert set(m.loc[m["table"] != "tab_bf_recipe", "availability"]) == {"hosted"}
+    assert list(irw.collection_members(tables="TAB_BF_RECIPE", recipes=True)["collection"]) == ["big_five"]
+
+
+def test_n_tables_counts_hosted_only_n_recipe_tables_the_rest():
+    reg = irw.collections().set_index("collection")
+    assert reg.loc["big_five", "n_tables"] == 2
+    assert reg.loc["big_five", "n_recipe_tables"] == 1
+    assert reg.loc["rct", "n_recipe_tables"] == 0
+
+
+def test_no_recipe_table_changes_nothing(monkeypatch, capsys):
+    monkeypatch.setattr(irw.api, "_get_recipe_collection_members_table",
+                        lambda: NO_RECIPE_MEMBERS.copy())
+    irw.collection("big_five")
+    assert "build-it-yourself" not in capsys.readouterr().out
+    assert irw.collection("big_five", recipes=True, quiet=True) == ["tab_bf_a", "tab_rct_a"]
+    assert (irw.collections()["n_recipe_tables"] == 0).all()
+
+
+def test_recipe_count_unknown_when_its_read_fails(monkeypatch):
+    def boom():
+        raise OSError("simulated read failure")
+    monkeypatch.setattr(irw.api, "_get_recipe_collection_members_table", boom)
+    reg = irw.collections()
+    assert reg["n_recipe_tables"].isna().all()     # unknown, not "none"
+    assert dict(zip(reg["collection"], reg["n_tables"])) == {
+        "rct": 2, "big_five": 2, "continuous_response": 1}   # hosted counts unaffected
+
+
+class _FakeTable:
+    def __init__(self, name, df=None):
+        self.name = name
+        self._df = df
+
+    def to_pandas_dataframe(self):
+        if self._df is None:
+            raise OSError("simulated read failure")
+        return self._df.copy()
+
+
+class _FakeMeta:
+    def __init__(self, tables):
+        self._tables = {t.name: t for t in tables}
+
+    def table(self, name):
+        return self._tables[name]
+
+
+def _patch_meta(monkeypatch, tables):
+    from irw.utils.redivis import cache
+    ds = _FakeMeta(tables)
+    monkeypatch.setattr(table_metadata, "_get_meta_dataset", lambda: ds)
+    monkeypatch.setattr(table_metadata, "_dataset_version_tag", lambda d: None)
+    monkeypatch.setattr(table_metadata, "_dataset_table_list", lambda d: list(d._tables.values()))
+    cache.metadata_cache.clear()
+
+
+def test_getter_reads_a_missing_table_as_empty(monkeypatch):
+    _patch_meta(monkeypatch, [_FakeTable("collection_members", MEMBERS)])
+    df = table_metadata.get_recipe_collection_members_table()
+    assert df.empty
+    assert list(df.columns) == ["table", "collection", "basis"]
+
+
+def test_getter_reads_the_table_when_present(monkeypatch):
+    raw = pd.DataFrame({"table": ["x"], "collection": ["big_five"],
+                        "basis": ["recipe"], "extra": [1]})
+    _patch_meta(monkeypatch, [_FakeTable("recipe_collection_members", raw)])
+    df = table_metadata.get_recipe_collection_members_table()
+    assert list(df.columns) == ["table", "collection", "basis"]
+    assert list(df["table"]) == ["x"]
+
+
+def test_getter_raises_when_a_present_table_fails_to_read(monkeypatch):
+    _patch_meta(monkeypatch, [_FakeTable("recipe_collection_members", None)])
+    with pytest.raises(OSError):
+        table_metadata.get_recipe_collection_members_table()

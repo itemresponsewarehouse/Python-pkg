@@ -110,6 +110,12 @@ META_TABLES: ClassVar[dict[str, str]] = {
     # collection; `collection_members` is long, one row per (table, collection).
     "collections": "collections",
     "collection_members": "collection_members",
+    # Build-it-yourself (recipe) tables' memberships (ben-domingue/irw#3956):
+    # same columns as collection_members, kept apart so that no recipe row
+    # reaches a client that would hand it to fetch(). Absent from irw_meta
+    # versions before #3956; get_recipe_collection_members_table() reads that
+    # as empty.
+    "recipe_collection_members": "recipe_collection_members",
     # Value labels for coded covariates (ben-domingue/irw#1775): long, one row
     # per (table, covariate, code), all text. Opt-in only -- read by
     # irw.covariate_labels() and covariates(labels=True), never by fetch().

@@ -355,6 +355,54 @@ def get_collection_members_table() -> pd.DataFrame:
     return df
 
 
+RECIPE_MEMBER_COLUMNS = ("table", "collection", "basis")
+
+
+def get_recipe_collection_members_table() -> pd.DataFrame:
+    """
+    Get the collection memberships of build-it-yourself (recipe) tables.
+
+    Same columns as :func:`get_collection_members_table`, one row per
+    (table, collection). These tables are not on Redivis -- they are built from
+    a recipe with ``irw::irw_build()`` in R -- so they are published in their
+    own irw_meta table (ben-domingue/irw#3956) and never in
+    ``collection_members``, which every installed client returns as is.
+
+    An irw_meta version without the table (any before #3956, or a pinned older
+    one) returns an empty frame: that is an expected state, meaning "no recipe
+    members". A read that fails still raises.
+
+    Returns
+    -------
+    pd.DataFrame
+        Columns: table, collection, basis (all text).
+    """
+    dataset = _get_meta_dataset()
+    latest_version_tag = _cache_version(_dataset_version_tag(dataset))
+
+    cached_data = metadata_cache.get("recipe_collection_members", latest_version_tag)
+    if cached_data is not None:
+        return cached_data
+
+    name = META_TABLES["recipe_collection_members"]
+    # Ask the listing rather than catching a failed read, as for
+    # covariate_labels: absence is expected, a read error is not.
+    present = {
+        (getattr(t, "name", "") or "").lower() for t in _dataset_table_list(dataset)
+    }
+    if name.lower() in present:
+        df = dataset.table(name).to_pandas_dataframe()
+        for col in RECIPE_MEMBER_COLUMNS:
+            if col not in df.columns:
+                df[col] = pd.NA
+        df = df.loc[:, list(RECIPE_MEMBER_COLUMNS)].astype("string")
+    else:
+        df = pd.DataFrame({c: pd.Series(dtype="string") for c in RECIPE_MEMBER_COLUMNS})
+
+    metadata_cache.set("recipe_collection_members", df, latest_version_tag)
+    return df
+
+
 COVARIATE_LABEL_COLUMNS = ("table", "covariate", "code", "label")
 
 
