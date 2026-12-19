@@ -91,6 +91,26 @@ AGGREGATORS: Dict[str, Dict[str, str]] = {
             "url={https://dataverse.harvard.edu/dataverse/HealthMeasures}}"
         ),
     },
+    "National exams collection": {
+        "note": ("These data were prepared for the IRW by Santiago Rivadeneira "
+                 "Quintero as part of the national exams collection, each table "
+                 "rebuilt cell by cell from the original agency's or researchers' "
+                 "public files. Please also cite the original source given in the "
+                 "table's reference "
+                 "(https://github.com/ben-domingue/irw/issues/3498)."),
+        "citation": (
+            "Rivadeneira Quintero, S. (2026). National exams collection for the "
+            "Item Response Warehouse [Data packages]. "
+            "https://github.com/ben-domingue/irw/issues/3498"
+        ),
+        # ben-domingue/irw#3498: national exams collection v1 and v2, 2026-12-19.
+        "bibtex": (
+            "@misc{rivadeneira2026natexams, title={National exams collection for "
+            "the Item Response Warehouse}, author={{Rivadeneira Quintero}, Santiago}, "
+            "year={2026}, howpublished={Data packages}, "
+            "url={https://github.com/ben-domingue/irw/issues/3498}}"
+        ),
+    },
 }
 
 
